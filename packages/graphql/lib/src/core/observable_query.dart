@@ -185,8 +185,8 @@ class ObservableQuery<TParsed> {
       // the stream is available
       if (!controller.isClosed && latestResult != null) {
         controller.add(latestResult!);
+        return;
       }
-      return;
     }
     if (options.fetchResults) {
       fetchResults();
@@ -383,6 +383,15 @@ class ObservableQuery<TParsed> {
   }
 
   set variables(Map<String, dynamic> variables) {
+    // The eager cache lookup reuses latestResult for the current variables.
+    if (!gqlDeepEquals(options.variables, variables) && options.isQuery) {
+      latestResult = null;
+      // No response for the old variables will complete this query now.
+      if (lifecycle == QueryLifecycle.pending ||
+          lifecycle == QueryLifecycle.sideEffectsPending) {
+        lifecycle = QueryLifecycle.completed;
+      }
+    }
     options = options.copyWithVariables(variables);
   }
 

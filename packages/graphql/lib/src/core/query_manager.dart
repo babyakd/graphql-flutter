@@ -542,6 +542,16 @@ class QueryManager {
     final observableQuery = getQuery<TParsed>(queryId);
 
     if (observableQuery != null && !observableQuery.controller.isClosed) {
+      // A watched query keeps its ID when its variables change.
+      final options = observableQuery.options;
+      if (!gqlDeepEquals(request.variables, options.variables) &&
+          options.isQuery) {
+        // Other watchers can still use the cache update from this request.
+        if (!fromRebroadcast) {
+          unawaited(maybeRebroadcastQueriesAsync(exclude: observableQuery));
+        }
+        return;
+      }
       observableQuery.addResult(queryResult, fromRebroadcast: fromRebroadcast);
     }
   }
